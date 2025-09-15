@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>👨🏾‍🎓Jeto👩🏽‍🎓</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <!-- Floating header logo -->
+  <div class="floating-logo">🎓Jeto🎓‍</div>
+
+  <!-- Background logo -->
+  <div class="background-logo">📚</div>
+
+  <!-- Chat box -->
+  <div class="chat-box">
+    <div class="messages" id="messages"></div>
+
+    <!-- Input area -->
+    <div class="input-area">
+      <button data-command="cancel" data-icon="❌">Cancel</button>
+      <input type="text" id="userInput" placeholder="Welcome to jeto." />
+      <button id="sendBtn">Send</button>
+    </div>
+  </div>
+
+  <!-- Side Panel -->
+  <div class="panel">
+    <div class="Panel_Label"><b>Service Menu</b></div>
+
+    <div class="Panel_Label">Property</div>
+    <button data-command="recommend" data-icon="📚">Recommendation</button>
+    <button data-command="verify land" data-icon="🗺">Navigation</button>
+    <button data-command="deed search" data-icon="🏥">Emergency</button>
+
+    <div class="Panel_Label">Search</div>
+    <button data-command="search" data-icon="🔎">Search</button>
+	
+	<div class="Panel_Label">Quick Actions</div>
+    <button data-command="time" data-icon="⏰">Time</button>
+    <button data-command="date" data-icon="📅">Date</button>
+    <button data-command="system info" data-icon="🖥">System</button>
+
+    <div class="Panel_Label">Music</div>
+    <button data-command="play" data-icon="🎵">Play YouTube</button>
+  </div>
+
+<script>
+const messages = document.getElementById("messages");
+const inputEl = document.getElementById("userInput");
+const sendBtn = document.getElementById("sendBtn");
+
+// --- Append regular text or object messages ---
+function appendMessage(sender, content) {
+  if (typeof content === "object" && content.type === "button") {
+    // Create button bubble
+    appendButtonBubble(content.label, content.options);
+    return;
+  }
+
+  const div = document.createElement("div");
+  div.classList.add("message");
+  div.classList.add(sender === "You" ? "user" : "jeto");
+  div.textContent = typeof content === "string" ? content : JSON.stringify(content);
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+// --- Append button bubbles dynamically ---
+function appendButtonBubble(label, options, allowMultiple=false) {
+  const div = document.createElement("div");
+  div.classList.add("message", "jeto", "button-bubble");
+
+  const title = document.createElement("p");
+  title.textContent = label;
+  div.appendChild(title);
+
+  const optionsContainer = document.createElement("div");
+  optionsContainer.classList.add("options");
+
+  options.forEach(opt => {
+    const btn = document.createElement("button");
+    btn.textContent = opt;
+    btn.setAttribute("data-command", opt);
+    btn.addEventListener("click", () => {
+      inputEl.value = opt;
+      sendMessage();
+    });
+    optionsContainer.appendChild(btn);
+  });
+
+  div.appendChild(optionsContainer);
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+// --- Send user message to backend ---
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text) return;
+
+  appendMessage("You", text);
+  inputEl.value = "";
+
+  try {
+    const res = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text })
+    });
+
+    const data = await res.json();
+
+    if (data.type === "text") {
+      appendMessage("jeto", data.message);
+    } else if (data.type === "button") {
+      appendButtonBubble(data.label, data.options);
+    } else if (data.type === "video") {
+      appendMessage("jeto", data); // handle video object if needed
+    } else if (data.reply) {
+      appendMessage("jeto", data.reply);
+    } else {
+      appendMessage("jeto", "Oops 😅 unexpected response.");
+    }
+
+  } catch (e) {
+    appendMessage("jeto", "Oops 😅 something went wrong!");
+    console.error(e);
+  }
+}
+
+// --- Send on Enter key ---
+inputEl.addEventListener("keypress", (e) => {
+  if (e.key === "Enter") sendMessage();
+});
+
+// --- Send on Send button click ---
+sendBtn.addEventListener("click", sendMessage);
+
+// --- Panel buttons (like "register student") ---
+document.querySelectorAll(".panel button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const cmd = btn.getAttribute("data-command");
+    if (cmd) {
+      inputEl.value = cmd;
+      sendMessage();
+    }
+  });
+});
+
+// --- Input area buttons (like Cancel) ---
+document.querySelectorAll(".input-area button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const cmd = btn.getAttribute("data-command");
+    if (cmd) {
+      inputEl.value = cmd;
+      sendMessage();
+    }
+  });
+});
+</script>
+</body>
+</html>
